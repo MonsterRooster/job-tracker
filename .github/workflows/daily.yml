@@ -1,0 +1,37 @@
+name: Daily job check
+on:
+  schedule:
+    - cron: "0 8 * * *"   # 08:00 UTC (8am UK in winter, 9am in summer)
+  workflow_dispatch:
+permissions:
+  contents: write
+  issues: write
+concurrency: daily-job-check
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Collect jobs
+        run: python3 collect.py > summary.json && cat summary.json
+      - name: Save results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/jobs.json seen.json
+          git diff --cached --quiet || git commit -m "Daily job check $(date -u +%F)"
+          git push
+      - name: Email alert for new matches
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -s alert.md ]; then
+            printf '@%s new matches today:\n\n' "${{ github.repository_owner }}" | cat - alert.md > body.md
+            gh issue create --title "New job matches $(date -u +%-d\ %b\ %Y)" --body-file body.md
+          else
+            echo "No new matches today."
+          fi
