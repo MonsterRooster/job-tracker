@@ -68,7 +68,7 @@ def fit_for(title):
 
 def get(url, data=None, headers=None, timeout=30):
     h = dict(UA); h.update(headers or {})
-    for attempt in range(5):
+    for attempt in range(3):
         req = urllib.request.Request(url, data=data, headers=h)
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -77,7 +77,7 @@ def get(url, data=None, headers=None, timeout=30):
                 time.sleep(1.5)  # be gentle with Labcorp's careers site
             return body
         except urllib.error.HTTPError as e:
-            if e.code in (429, 502, 503) and attempt < 4:
+            if e.code in (429, 502, 503) and attempt < 2:
                 time.sleep(5 * (attempt + 1))
                 continue
             raise
