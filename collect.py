@@ -8,7 +8,7 @@ site/jobs.json. Prints a JSON summary of NEW jobs (not seen before) to stdout.
 
 Usage: python3 collect.py
 """
-import json, re, sys, time, datetime as dt, urllib.request, urllib.parse
+import json, re, sys, time, datetime as dt, urllib.request, urllib.parse, urllib.error
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -68,9 +68,19 @@ def fit_for(title):
 
 def get(url, data=None, headers=None, timeout=30):
     h = dict(UA); h.update(headers or {})
-    req = urllib.request.Request(url, data=data, headers=h)
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read()
+    for attempt in range(5):
+        req = urllib.request.Request(url, data=data, headers=h)
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                body = r.read()
+            if "myworkdayjobs" in url:
+                time.sleep(1.5)  # be gentle with Labcorp's careers site
+            return body
+        except urllib.error.HTTPError as e:
+            if e.code in (429, 502, 503) and attempt < 4:
+                time.sleep(5 * (attempt + 1))
+                continue
+            raise
 
 def parse_salary(s):
     nums = [float(x.replace(",", "")) for x in re.findall(r"\d[\d,]*\.?\d*", s or "")]
